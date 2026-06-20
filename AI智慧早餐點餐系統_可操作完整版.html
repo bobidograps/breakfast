@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI智慧早餐點餐系統</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,"Microsoft JhengHei",sans-serif;background:#fff7ed;color:#333}
+header{background:linear-gradient(135deg,#f97316,#fb923c);color:white;padding:22px;text-align:center}
+header h1{margin:0;font-size:30px}
+header p{margin:8px 0 0}
+.wrap{max-width:1100px;margin:18px auto;padding:14px}
+.grid{display:grid;grid-template-columns:1.3fr .7fr;gap:16px}
+.card{background:white;border-radius:18px;padding:18px;margin-bottom:16px;box-shadow:0 5px 18px rgba(0,0,0,.08)}
+h2{margin-top:0;color:#c2410c}
+input,select,textarea{width:100%;padding:12px;border:1px solid #ddd;border-radius:12px;font-size:16px;margin:6px 0 10px}
+button{border:0;border-radius:12px;padding:10px 14px;font-size:15px;cursor:pointer;background:#f97316;color:white;margin:4px}
+button:hover{background:#ea580c}
+.btn2{background:#16a34a}.btn2:hover{background:#15803d}
+.btn3{background:#2563eb}.btn3:hover{background:#1d4ed8}
+.btnGray{background:#64748b}.btnGray:hover{background:#475569}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.item{border:1px solid #fed7aa;background:#fffbeb;border-radius:16px;padding:14px}
+.item h3{margin:0 0 6px}
+.price{font-size:22px;color:#ea580c;font-weight:bold}
+.tag{display:inline-block;background:#ffedd5;color:#9a3412;border-radius:20px;padding:3px 9px;margin:2px;font-size:12px}
+.order-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #eee;padding:9px 0;align-items:center}
+.total{text-align:right;font-size:24px;color:#ea580c;font-weight:bold}
+.ai{background:#fef3c7;border-left:6px solid #f97316;border-radius:12px;padding:12px;line-height:1.7;white-space:pre-line}
+.ok{color:#15803d;font-weight:bold}
+.small{font-size:13px;color:#666}
+@media(max-width:850px){.grid{grid-template-columns:1fr}header h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header>
+<h1>AI智慧早餐點餐系統</h1>
+<p>語音點餐｜自動化菜單分析｜個人化餐點推薦｜快速結帳</p>
+</header>
+
+<div class="wrap">
+<div class="grid">
+<main>
+<section class="card">
+<h2>① 顧客需求輸入</h2>
+<label>請輸入或說出你今天想吃什麼</label>
+<textarea id="need" rows="3" placeholder="例如：我想吃清爽一點、不要太油、想喝奶茶、預算100元以內"></textarea>
+<div>
+<button class="btn3" onclick="startVoice()">🎤 語音點餐</button>
+<button onclick="aiRecommend()">🤖 AI推薦餐點</button>
+<button class="btnGray" onclick="clearNeed()">清除需求</button>
+</div>
+<p class="small">語音功能需使用 Chrome / Edge，且瀏覽器允許麥克風。</p>
+<div id="aiResult" class="ai">請先輸入需求，或直接按「AI推薦餐點」。</div>
+</section>
+
+<section class="card">
+<h2>② 早餐菜單</h2>
+<label>依類別篩選</label>
+<select id="filter" onchange="renderMenu()">
+<option value="全部">全部</option>
+<option value="吐司">吐司</option>
+<option value="蛋餅">蛋餅</option>
+<option value="飲料">飲料</option>
+<option value="套餐">套餐</option>
+<option value="清爽">清爽</option>
+<option value="吃飽">吃飽</option>
+</select>
+<div id="menu" class="menu"></div>
+</section>
+
+<section class="card">
+<h2>③ 自動化菜單分析</h2>
+<button onclick="menuAnalysis()">分析熱門餐點與推薦方向</button>
+<div id="analysis" class="ai">尚未分析。</div>
+</section>
+</main>
+
+<aside>
+<section class="card">
+<h2>我的訂單</h2>
+<div id="order">尚未加入餐點。</div>
+<p class="total">總金額：$<span id="total">0</span></p>
+<button class="btn2" onclick="checkout()">送出訂單</button>
+<button class="btnGray" onclick="clearCart()">清空訂單</button>
+<p id="checkoutMsg"></p>
+</section>
+
+<section class="card">
+<h2>專案說明</h2>
+<p>本系統模擬早餐店尖峰時段，透過生成式AI概念協助顧客快速點餐，並依顧客喜好推薦餐點，減少排隊等待時間。</p>
+</section>
+</aside>
+</div>
+</div>
+
+<script>
+var foods=[
+{name:"火腿蛋吐司",price:45,type:"吐司",tags:["省錢","一般"],hot:88},
+{name:"鮪魚蛋吐司",price:55,type:"吐司",tags:["高蛋白","吃飽"],hot:92},
+{name:"薯餅蛋吐司",price:60,type:"吐司",tags:["吃飽","熱門"],hot:86},
+{name:"蔬菜蛋餅",price:45,type:"蛋餅",tags:["清爽","省錢"],hot:75},
+{name:"起司蛋餅",price:50,type:"蛋餅",tags:["一般","熱門"],hot:84},
+{name:"玉米蛋餅",price:50,type:"蛋餅",tags:["一般","省錢"],hot:80},
+{name:"雞腿總匯",price:85,type:"套餐",tags:["吃飽","高蛋白"],hot:95},
+{name:"蘿蔔糕加蛋",price:60,type:"套餐",tags:["吃飽","熱門"],hot:82},
+{name:"無糖豆漿",price:25,type:"飲料",tags:["清爽","健康"],hot:78},
+{name:"紅茶",price:20,type:"飲料",tags:["省錢","熱門"],hot:90},
+{name:"奶茶",price:25,type:"飲料",tags:["熱門","一般"],hot:94},
+{name:"美式咖啡",price:40,type:"飲料",tags:["清爽","提神"],hot:70}
+];
+var cart=[];
+
+function renderMenu(){
+ var filter=document.getElementById("filter").value;
+ var box=document.getElementById("menu");
+ box.innerHTML="";
+ foods.forEach(function(f,i){
+   var show= filter==="全部" || f.type===filter || f.tags.indexOf(filter)>=0;
+   if(show){
+     box.innerHTML += '<div class="item"><h3>'+f.name+'</h3><div class="price">$'+f.price+'</div><p>';
+     f.tags.forEach(function(t){box.innerHTML += '<span class="tag">'+t+'</span>';});
+     box.innerHTML += '</p><button onclick="addItem('+i+')">加入訂單</button></div>';
+   }
+ });
+}
+function addItem(i){
+ cart.push(foods[i]);
+ renderOrder();
+}
+function renderOrder(){
+ var box=document.getElementById("order");
+ var total=0;
+ if(cart.length===0){box.innerHTML="尚未加入餐點。";document.getElementById("total").innerText=0;return;}
+ box.innerHTML="";
+ cart.forEach(function(f,i){
+  total += f.price;
+  box.innerHTML += '<div class="order-row"><span>'+f.name+'</span><span>$'+f.price+' <button onclick="removeItem('+i+')">刪除</button></span></div>';
+ });
+ document.getElementById("total").innerText=total;
+}
+function removeItem(i){cart.splice(i,1);renderOrder();}
+function clearCart(){cart=[];renderOrder();document.getElementById("checkoutMsg").innerText="";}
+function clearNeed(){document.getElementById("need").value="";document.getElementById("aiResult").innerText="已清除需求。";}
+
+function aiRecommend(){
+ var need=document.getElementById("need").value;
+ var text=need.toLowerCase();
+ var picks=[];
+ if(text.indexOf("清爽")>=0 || text.indexOf("健康")>=0 || text.indexOf("不要太油")>=0){
+   picks=[foods[3],foods[8],foods[11]];
+ }else if(text.indexOf("吃飽")>=0 || text.indexOf("很餓")>=0){
+   picks=[foods[6],foods[7],foods[2]];
+ }else if(text.indexOf("便宜")>=0 || text.indexOf("省錢")>=0 || text.indexOf("預算")>=0){
+   picks=[foods[9],foods[0],foods[3]];
+ }else if(text.indexOf("奶茶")>=0){
+   picks=[foods[10],foods[0],foods[4]];
+ }else{
+   picks=[foods[1],foods[10],foods[6]];
+ }
+ var msg="AI推薦結果：\n";
+ picks.forEach(function(f){msg += "・"+f.name+"　$"+f.price+"（"+f.tags.join("、")+"）\n";});
+ msg += "\n推薦理由：依照你的文字或語音需求，系統會比對菜單標籤，例如清爽、吃飽、省錢、熱門，快速推薦適合餐點，減少顧客猶豫與排隊時間。";
+ document.getElementById("aiResult").innerText=msg;
+}
+function menuAnalysis(){
+ var hot=foods.slice().sort(function(a,b){return b.hot-a.hot;}).slice(0,3);
+ var cheap=foods.filter(function(f){return f.price<=45;});
+ document.getElementById("analysis").innerText=
+ "菜單分析結果：\n"+
+ "・熱門餐點前三名："+hot.map(function(f){return f.name;}).join("、")+"。\n"+
+ "・45元以下平價選擇："+cheap.map(function(f){return f.name;}).join("、")+"。\n"+
+ "・系統建議店家可將熱門餐點設為快速點餐按鈕，並在尖峰時段主動推薦套餐，以提升服務效率。";
+}
+function checkout(){
+ if(cart.length===0){document.getElementById("checkoutMsg").innerText="請先加入餐點。";return;}
+ var total=document.getElementById("total").innerText;
+ document.getElementById("checkoutMsg").innerHTML='<span class="ok">訂單已送出！總金額 $'+total+'，預估等待 5–8 分鐘。</span>';
+}
+function startVoice(){
+ var SpeechRecognition=window.SpeechRecognition || window.webkitSpeechRecognition;
+ if(!SpeechRecognition){
+   alert("此瀏覽器不支援語音辨識，請用 Chrome 或 Edge 開啟。");
+   return;
+ }
+ var rec=new SpeechRecognition();
+ rec.lang="zh-TW";
+ rec.start();
+ document.getElementById("aiResult").innerText="正在聆聽，請說出想吃的早餐……";
+ rec.onresult=function(e){
+   var text=e.results[0][0].transcript;
+   document.getElementById("need").value=text;
+   aiRecommend();
+ };
+ rec.onerror=function(){
+   alert("語音辨識失敗，請確認麥克風權限。");
+ };
+}
+renderMenu();
+renderOrder();
+</script>
+</body>
+</html>
